@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的极简记账 - 完美图标版</title>
+    
+    <link rel="apple-touch-icon" href="icon.png">
+    <link rel="icon" href="icon.png">
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f4f9; margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; }
+        .app-container { background: white; width: 100%; max-width: 450px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); padding: 20px; box-sizing: border-box; }
+        h1 { text-align: center; color: #333; font-size: 24px; margin-top: 0; }
+        .tabs { display: flex; margin-bottom: 20px; border-radius: 8px; overflow: hidden; border: 1px solid #007aff; }
+        .tab-btn { flex: 1; background-color: white; color: #007aff; border: none; padding: 10px; font-size: 14px; cursor: pointer; transition: 0.3s; }
+        .tab-btn.active { background-color: #007aff; color: white; }
+        .stats-panel { display: flex; justify-content: space-between; background-color: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 20px; text-align: center; }
+        .stat-item { display: flex; flex-direction: column; }
+        .stat-label { font-size: 12px; color: #666; }
+        .stat-value { font-size: 18px; font-weight: bold; color: #333; margin-top: 5px; }
+        .input-group { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+        .input-row { display: flex; gap: 10px; }
+        input[type="text"], input[type="datetime-local"], select { flex: 1; padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 14px; outline: none; box-sizing: border-box; }
+        button.action-btn { background-color: #007aff; color: white; border: none; padding: 12px 20px; border-radius: 8px; font-size: 16px; cursor: pointer; width: 100%; }
+        
+        .list-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 15px; padding: 10px; background-color: #fff3e0; border-radius: 8px; border: 1px dashed #ffb74d; }
+        .list-actions button { padding: 6px 10px; font-size: 12px; border: 1px solid #ccc; border-radius: 4px; background-color: white; cursor: pointer; transition: 0.2s; }
+        .list-actions button:hover { background-color: #f0f0f0; }
+        .btn-danger { color: #d32f2f; border-color: #d32f2f !important; }
+        .btn-warning { color: #f57c00; font-weight: bold; }
+        .btn-undo { background-color: #4caf50 !important; color: white !important; border: none !important; }
+
+        .record-list { list-style: none; padding: 0; margin: 0; }
+        .record-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #eee; }
+        .record-left { display: flex; align-items: center; gap: 10px; flex: 1; }
+        .record-checkbox { width: 16px; height: 16px; cursor: pointer; }
+        .record-info { display: flex; flex-direction: column; }
+        .category { font-weight: bold; color: #555; margin-right: 5px; }
+        .record-text { font-size: 16px; color: #333; }
+        .record-subtext { font-size: 12px; color: #888; margin-top: 4px; }
+        .record-right { display: flex; align-items: center; gap: 10px; }
+        .amount { color: #e74c3c; font-weight: bold; font-size: 16px; }
+        .delete-btn { background: none; border: none; color: #888; font-size: 18px; cursor: pointer; padding: 5px; }
+        .delete-btn:hover { color: #d32f2f; }
+
+        .charts-container { display: none; flex-direction: column; gap: 20px; }
+        .chart-box { background: #fff; border: 1px solid #eee; border-radius: 8px; padding: 15px; }
+        .chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .chart-title { font-size: 16px; font-weight: bold; color: #333; }
+        .chart-controls { display: flex; gap: 5px; }
+        .chart-select { padding: 5px; font-size: 12px; border-radius: 4px; border: 1px solid #ccc; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <h1>✍️ 我的记账本</h1>
+    
+    <div class="tabs">
+        <button class="tab-btn active" id="tab-daily" onclick="switchMode('daily')">🏠 日常</button>
+        <button class="tab-btn" id="tab-travel" onclick="switchMode('travel')">🏕️ 旅行</button>
+        <button class="tab-btn" id="tab-charts" onclick="switchMode('charts')">📊 图表</button>
+    </div>
+
+    <div id="inputView">
+        <div class="stats-panel">
+            <div class="stat-item"><span class="stat-label">今日开销</span><span class="stat-value" id="stat-today">S$0.00</span></div>
+            <div class="stat-item"><span class="stat-label">本月开销</span><span class="stat-value" id="stat-month">S$0.00</span></div>
+            <div class="stat-item"><span class="stat-label">本年开销</span><span class="stat-value" id="stat-year">S$0.00</span></div>
+        </div>
+        
+        <div class="input-group">
+            <div class="input-row">
+                <select id="currencySelect" style="display: none;">
+                    <option value="SGD">S$ (新币)</option>
+                    <option value="JPY">¥ (日元)</option>
+                    <option value="CNY">¥ (人民币)</option>
+                    <option value="USD">$ (美元)</option>
+                    <option value="MYR">RM (马币)</option>
+                </select>
+                <input type="text" id="expenseInput" placeholder="例如：交房租 1500 (务必包含数字)">
+            </div>
+            <input type="datetime-local" id="dateInput" title="不选则默认当前时间">
+            <button class="action-btn" onclick="addExpense()">记一笔</button>
+        </div>
+
+        <div class="list-actions">
+            <button onclick="toggleSelectAll()">☑️ 全选/反选</button>
+            <button class="btn-danger" onclick="deleteSelected()">🗑️ 删选中</button>
+            <button class="btn-warning" onclick="deleteByTimeframe('today')">删今日</button>
+            <button class="btn-warning" onclick="deleteByTimeframe('month')">删本月</button>
+            <button class="btn-warning" onclick="deleteByTimeframe('year')">删本年</button>
+            <button class="btn-undo" onclick="undoLastDelete()">↩️ 撤销恢复</button>
+        </div>
+
+        <ul class="record-list" id="recordList"></ul>
+    </div>
+
+    <div id="chartsView" class="charts-container">
+        <div class="chart-box" style="padding: 10px 15px;">
+            <div class="chart-header" style="margin-bottom: 0;">
+                <span class="chart-title">当前查看数据：</span>
+                <select class="chart-select" id="chartDataFilter" onchange="renderCharts()" style="font-size: 14px; padding: 6px;">
+                    <option value="all">全部账本 (日常+旅行)</option>
+                    <option value="daily">仅看日常</option>
+                    <option value="travel">仅看旅行</option>
+                </select>
+            </div>
+        </div>
+        <div class="chart-box">
+            <div class="chart-header">
+                <span class="chart-title">分类占比分析</span>
+                <div class="chart-controls">
+                    <select class="chart-select" id="pieTimeframe" onchange="renderCharts()">
+                        <option value="month">本月开销</option>
+                        <option value="today">今日开销</option>
+                        <option value="year">本年开销</option>
+                    </select>
+                </div>
+            </div>
+            <canvas id="pieChart"></canvas>
+        </div>
+        <div class="chart-box">
+            <div class="chart-header"><span class="chart-title">月度开销走势</span></div>
+            <canvas id="barChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 强制数字转换器
+    function getSafeAmount(record) {
+        let val = parseFloat(record.amountInSGD);
+        if (isNaN(val)) val = parseFloat(record.amount);
+        if (isNaN(val)) val = 0;
+        return val;
+    }
+
+    function generateId() {
+        return Date.now().toString(36) + Math.random().toString(36).substring(2, 7);
+    }
+
+    let records = [];
+    try {
+        let rawData = localStorage.getItem('expenses');
+        if (rawData) {
+            let parsed = JSON.parse(rawData);
+            if (Array.isArray(parsed)) {
+                records = parsed.filter(r => r && typeof r === 'object').map(r => r.id ? r : { ...r, id: generateId() });
+            }
+        }
+    } catch (error) {
+        console.error("数据初始化失败");
+        records = [];
+    }
+    localStorage.setItem('expenses', JSON.stringify(records));
+
+    let currentMode = 'daily';
+    let myPieChart = null;
+    let myBarChart = null;
+    let undoStack = [];
+
+    const exchangeRates = { "SGD": 1, "JPY": 113.50, "CNY": 5.35, "USD": 0.73, "MYR": 3.50 };
+
+    function switchMode(mode) {
+        currentMode = mode;
+        document.getElementById('tab-daily').className = mode === 'daily' ? 'tab-btn active' : 'tab-btn';
+        document.getElementById('tab-travel').className = mode === 'travel' ? 'tab-btn active' : 'tab-btn';
+        document.getElementById('tab-charts').className = mode === 'charts' ? 'tab-btn active' : 'tab-btn';
+        
+        const inputView = document.getElementById('inputView');
+        const chartsView = document.getElementById('chartsView');
+        const currencySelect = document.getElementById('currencySelect');
+
+        if (mode === 'charts') {
+            inputView.style.display = 'none';
+            chartsView.style.display = 'flex';
+            renderCharts(); 
+        } else {
+            inputView.style.display = 'block';
+            chartsView.style.display = 'none';
+            if (mode === 'travel') {
+                currencySelect.style.display = 'block';
+                currencySelect.value = 'JPY'; 
+            } else {
+                currencySelect.style.display = 'none';
+                currencySelect.value = 'SGD'; 
+            }
+            renderApp(); 
+        }
+    }
+
+    function executeDelete(idsToDelete) {
+        if (idsToDelete.length === 0) return;
+        const deletedItems = records.filter(r => idsToDelete.includes(r.id));
+        undoStack.push(deletedItems);
+        records = records.filter(r => !idsToDelete.includes(r.id));
+        localStorage.setItem('expenses', JSON.stringify(records));
+        renderApp();
+    }
+
+    function deleteSingle(id) {
+        if(confirm("确定要删除这条记录吗？")) executeDelete([id]);
+    }
+
+    function deleteSelected() {
+        const checkboxes = document.querySelectorAll('.record-checkbox:checked');
+        const idsToDelete = Array.from(checkboxes).map(cb => cb.value);
+        if(idsToDelete.length === 0) { alert("请先在列表左侧勾选要删除的账单！"); return; }
+        if(confirm(`确定要删除选中的 ${idsToDelete.length} 条记录吗？`)) executeDelete(idsToDelete);
+    }
+
+    function toggleSelectAll() {
+        const checkboxes = document.querySelectorAll('.record-checkbox');
+        let allChecked = Array.from(checkboxes).every(cb => cb.checked);
+        checkboxes.forEach(cb => cb.checked = !allChecked);
+    }
+
+    function deleteByTimeframe(frame) {
+        const now = new Date();
+        const idsToDelete = [];
+        records.filter(r => (r.mode || 'daily') === currentMode).forEach(record => {
+            const rDate = new Date(record.date);
+            if (frame === 'today' && rDate.toDateString() === now.toDateString()) idsToDelete.push(record.id);
+            else if (frame === 'month' && rDate.getMonth() === now.getMonth() && rDate.getFullYear() === now.getFullYear()) idsToDelete.push(record.id);
+            else if (frame === 'year' && rDate.getFullYear() === now.getFullYear()) idsToDelete.push(record.id);
+        });
+
+        if (idsToDelete.length === 0) { alert(`当前模式下，没有找到符合条件的记录。`); return; }
+        if(confirm(`确定要清空这 ${idsToDelete.length} 条记录吗？`)) executeDelete(idsToDelete);
+    }
+
+    function undoLastDelete() {
+        if (undoStack.length === 0) { alert("目前没有可撤销的删除记录哦！"); return; }
+        const itemsToRestore = undoStack.pop();
+        records.push(...itemsToRestore);
+        localStorage.setItem('expenses', JSON.stringify(records));
+        renderApp();
+    }
+
+    function renderApp() {
+        const listElement = document.getElementById('recordList');
+        listElement.innerHTML = ''; 
+        let todaySum = 0, monthSum = 0, yearSum = 0;
+        const now = new Date();
+
+        const currentModeRecords = records.filter(record => (record.mode || 'daily') === currentMode);
+        
+        currentModeRecords.sort((a, b) => {
+            let dateA = new Date(a.date).getTime();
+            let dateB = new Date(b.date).getTime();
+            return (isNaN(dateB) ? 0 : dateB) - (isNaN(dateA) ? 0 : dateA);
+        });
+
+        currentModeRecords.forEach(record => {
+            const li = document.createElement('li');
+            li.className = 'record-item';
+            
+            const recordDate = new Date(record.date);
+            let displayDate = "未知时间";
+            if (!isNaN(recordDate.getTime())) {
+                const month = recordDate.getMonth() + 1;
+                const day = recordDate.getDate();
+                const hours = recordDate.getHours().toString().padStart(2, '0');
+                const minutes = recordDate.getMinutes().toString().padStart(2, '0');
+                displayDate = `${month}月${day}日 ${hours}:${minutes}`;
+            }
+
+            let originalCurrencyText = '';
+            if (record.currency !== 'SGD' && record.currency) {
+                originalCurrencyText = ` | 原价: ${record.originalAmount} ${record.currency}`;
+            }
+
+            const finalAmount = getSafeAmount(record);
+
+            li.innerHTML = `
+                <div class="record-left">
+                    <input type="checkbox" class="record-checkbox" value="${record.id}">
+                    <div class="record-info">
+                        <span class="record-text"><span class="category">[${record.category}]</span> ${record.text}</span>
+                        <div class="record-subtext">${displayDate}${originalCurrencyText}</div>
+                    </div>
+                </div>
+                <div class="record-right">
+                    <span class="amount">S$${finalAmount.toFixed(2)}</span>
+                    <button class="delete-btn" onclick="deleteSingle('${record.id}')" title="删除单条">🗑️</button>
+                </div>
+            `;
+            listElement.appendChild(li);
+            
+            if (!isNaN(recordDate.getTime())) {
+                if (recordDate.getDate() === now.getDate() && recordDate.getMonth() === now.getMonth() && recordDate.getFullYear() === now.getFullYear()) todaySum += finalAmount;
+                if (recordDate.getMonth() === now.getMonth() && recordDate.getFullYear() === now.getFullYear()) monthSum += finalAmount;
+                if (recordDate.getFullYear() === now.getFullYear()) yearSum += finalAmount;
+            }
+        });
+
+        document.getElementById('stat-today').innerText = 'S$' + todaySum.toFixed(2);
+        document.getElementById('stat-month').innerText = 'S$' + monthSum.toFixed(2);
+        document.getElementById('stat-year').innerText = 'S$' + yearSum.toFixed(2);
+    }
+
+    function renderCharts() {
+        if (typeof Chart === 'undefined') {
+            alert("图表库暂未加载完成或网络受限，请确保网络畅通后刷新重试。");
+            return;
+        }
+
+        const timeframe = document.getElementById('pieTimeframe').value;
+        const dataFilter = document.getElementById('chartDataFilter').value; 
+        const now = new Date();
+        
+        const targetRecords = records.filter(record => {
+            const recordMode = record.mode || 'daily';
+            if (dataFilter === 'all') return true;
+            return recordMode === dataFilter;
+        });
+
+        const categoryData = {};
+        let totalPieAmount = 0; 
+
+        targetRecords.forEach(record => {
+            const rDate = new Date(record.date);
+            if (isNaN(rDate.getTime())) return;
+
+            const amt = getSafeAmount(record);
+            const cat = record.category || '其他';
+
+            let includeRecord = false;
+            if (timeframe === 'today') includeRecord = rDate.getDate() === now.getDate() && rDate.getMonth() === now.getMonth() && rDate.getFullYear() === now.getFullYear();
+            else if (timeframe === 'month') includeRecord = rDate.getMonth() === now.getMonth() && rDate.getFullYear() === now.getFullYear();
+            else if (timeframe === 'year') includeRecord = rDate.getFullYear() === now.getFullYear();
+
+            if (includeRecord) {
+                categoryData[cat] = (categoryData[cat] || 0) + amt;
+                totalPieAmount += amt; 
+            }
+        });
+
+        const monthlyData = {};
+        targetRecords.forEach(record => {
+            const rDate = new Date(record.date);
+            if (isNaN(rDate.getTime())) return;
+            const amt = getSafeAmount(record);
+            const monthKey = `${rDate.getFullYear()}-${(rDate.getMonth() + 1).toString().padStart(2, '0')}`;
+            monthlyData[monthKey] = (monthlyData[monthKey] || 0) + amt;
+        });
+
+        let sortedMonths = Object.keys(monthlyData).sort();
+        let barLabels = sortedMonths;
+        let barValues = sortedMonths.map(m => monthlyData[m].toFixed(2));
+
+        if (barLabels.length === 0) {
+            barLabels = ["暂无数据"];
+            barValues = [0];
+        }
+
+        let pieLabels = Object.keys(categoryData);
+        let pieData = Object.values(categoryData).map(v => v.toFixed(2));
+        let pieColors = ['#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF', '#FF9F40', '#E7E9ED', '#8AC926','#118AB2', '#073B4C'];
+        let isDummy = false;
+
+        if (pieLabels.length === 0 || totalPieAmount === 0) {
+            pieLabels = ["暂无消费记录"];
+            pieData = [1]; 
+            pieColors = ['#e0e0e0']; 
+            isDummy = true;
+        }
+
+        const pieCtx = document.getElementById('pieChart').getContext('2d');
+        if (myPieChart) myPieChart.destroy(); 
+        
+        myPieChart = new Chart(pieCtx, {
+            type: 'doughnut', 
+            data: {
+                labels: pieLabels,
+                datasets: [{
+                    data: pieData,
+                    backgroundColor: pieColors,
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { position: 'right' },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                if (isDummy) return '无数据';
+                                let label = context.label || '';
+                                let value = context.raw || 0;
+                                let percentage = (totalPieAmount > 0) ? ((value / totalPieAmount) * 100).toFixed(1) + '%' : '0%';
+                                if (label) label += ': ';
+                                return label + 'S$' + value + ' (' + percentage + ')';
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        const barCtx = document.getElementById('barChart').getContext('2d');
+        if (myBarChart) myBarChart.destroy();
+
+        myBarChart = new Chart(barCtx, {
+            type: 'bar',
+            data: { labels: barLabels, datasets: [{ label: '总开销 (S$)', data: barValues, backgroundColor: '#007aff', borderRadius: 4 }] },
+            options: { responsive: true, scales: { y: { beginAtZero: true } } }
+        });
+    }
+
+    function addExpense() {
+        const inputElement = document.getElementById('expenseInput');
+        const currencySelect = document.getElementById('currencySelect');
+        const dateInputElement = document.getElementById('dateInput');
+        
+        const rawText = inputElement.value.trim();
+        if (!rawText) return;
+
+        let inputAmount = 0;
+        const matchAmount = rawText.match(/\d+(\.\d+)?/);
+        if (matchAmount) {
+            inputAmount = parseFloat(matchAmount[0]);
+        } else {
+            alert("没有识别到金额！\n注意：请务必使用阿拉伯数字（如 20 或 15.5），不要使用中文大写或全角数字哦！");
+            return;
+        }
+
+        const categoryRules = [
+            { name: "住房物业", keywords: ["房租", "租房", "房贷", "物业", "维修", "家具", "家电", "装修", "房费"] },
+            { name: "教育培训", keywords: ["学费", "培训", "书本", "文具", "辅导", "考试", "早教", "幼儿园", "补习", "学杂费"] },
+            { name: "餐饮日常", keywords: ["饭", "吃", "水", "咖啡", "奶茶", "外卖", "餐", "菜", "超市", "零食", "水果", "肉", "面", "面包"] },
+            { name: "交通出行", keywords: ["车", "机票", "地铁", "公交", "高铁", "加油", "打车", "停车", "单车", "航班", "火车", "轻轨"] },
+            { name: "生活服务", keywords: ["话费", "电费", "水费", "网费", "燃气", "快递", "理发", "美容", "保洁", "家政"] },
+            { name: "购物消费", keywords: ["衣服", "鞋", "包", "化妆品", "护肤品", "购物", "买", "淘宝", "日用品", "服饰", "数码"] },
+            { name: "休闲娱乐", keywords: ["电影", "游戏", "玩", "门票", "ktv", "演唱会", "旅游", "玩具", "会员", "视频", "音乐"] },
+            { name: "医疗健康", keywords: ["药", "医院", "看病", "体检", "医保", "挂号", "牙医", "保健品", "买药"] },
+            { name: "人情社交", keywords: ["红包", "转账", "请客", "份子钱", "礼物", "孝敬", "聚餐"] },
+            { name: "金融保险", keywords: ["保险", "理财", "基金", "还款", "利息", "税", "罚单"] }
+        ];
+
+        let finalCategory = "其他"; 
+        for (const rule of categoryRules) {
+            if (rule.keywords.some(keyword => rawText.includes(keyword))) {
+                finalCategory = rule.name;
+                break; 
+            }
+        }
+
+        const selectedCurrency = currentMode === 'daily' ? 'SGD' : currencySelect.value;
+        const rate = exchangeRates[selectedCurrency] || 1;
+        const amountInSGD = inputAmount / rate;
+        const finalDate = dateInputElement.value ? new Date(dateInputElement.value) : new Date();
+
+        const newRecord = {
+            id: generateId(), 
+            text: rawText,
+            category: finalCategory, 
+            originalAmount: inputAmount,     
+            currency: selectedCurrency,      
+            amountInSGD: amountInSGD,        
+            date: finalDate.toISOString(), 
+            mode: currentMode
+        };
+        
+        records.push(newRecord); 
+        localStorage.setItem('expenses', JSON.stringify(records));
+        
+        renderApp();
+        
+        inputElement.value = '';
+        dateInputElement.value = '';
+    }
+
+    renderApp();
+</script>
+
+</body>
+</html>
